@@ -406,18 +406,20 @@ export function BacklogGrid({
             ))}
           </select>
           <span className="text-muted-foreground">·</span>
-          <Button size="sm" variant="outline" title="Pull onto the kanban board to start work" onClick={() => applyBulk({ cardIds: selectedIds, status: 'Committed' })}>
-            Commit to board
-          </Button>
-          <Button size="sm" variant="outline" title="Accept into the prioritized backlog (not started)" onClick={() => applyBulk({ cardIds: selectedIds, status: 'Backlog' })}>
-            Accept
-          </Button>
-          <Button size="sm" variant="outline" title="File away as handled" onClick={() => applyBulk({ cardIds: selectedIds, status: 'Archived' })}>
-            Archive
-          </Button>
-          <Button size="sm" variant="outline" title="Scrapped / won't do" onClick={() => applyBulk({ cardIds: selectedIds, status: 'Obsolete' })}>
-            Mark obsolete
-          </Button>
+          <select
+            defaultValue=""
+            onChange={(e) => {
+              if (e.target.value) applyBulk({ cardIds: selectedIds, status: e.target.value as KanbanStoryStatus })
+              e.target.value = ''
+            }}
+            className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+            title="Move the selected stories to another status"
+          >
+            <option value="">Set status…</option>
+            {KANBAN_STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>{statusLabels[s]}</option>
+            ))}
+          </select>
           {(bulk.isPending || reorder.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setRowSelection({})}>
             Clear

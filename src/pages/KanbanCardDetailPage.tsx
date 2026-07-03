@@ -28,10 +28,12 @@ import { api } from '@/lib/api'
 import type {
   KanbanCardType,
   KanbanPriority,
+  KanbanStoryStatus,
   UserResponse,
   KanbanCardCommentResponse,
   ExternalSourceType,
 } from '@/types/api'
+import { KANBAN_STATUS_ORDER } from '@/types/api'
 import type { ImageUploadResult } from '@/components/ui/RichTextEditor'
 import { getCardTypeBadge, cardTypeOptions, priorityColors, formatStoryId, statusColors, statusLabels } from '@/components/Kanban/kanbanStyles'
 import { useKanbanStore } from '@/store/kanbanStore'
@@ -359,23 +361,22 @@ export function KanbanCardDetailPage() {
           </div>
 
           <aside className="space-y-5 rounded-lg border bg-muted/30 p-4">
-            <Field label="Lifecycle">
-              <div className="flex flex-wrap items-center gap-2">
+            <Field label="Status">
+              {canEdit ? (
+                <select
+                  value={card.status}
+                  onChange={(e) => saveField({ status: e.target.value as KanbanStoryStatus })}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  {KANBAN_STATUS_ORDER.map((s) => (
+                    <option key={s} value={s}>{statusLabels[s]}</option>
+                  ))}
+                </select>
+              ) : (
                 <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[card.status]}`}>
                   {statusLabels[card.status]}
                 </span>
-                {canEdit && (
-                  card.status === 'Obsolete' || card.status === 'Archived' ? (
-                    <Button variant="outline" size="sm" onClick={() => saveField({ status: 'Backlog' })}>
-                      Restore to Accepted
-                    </Button>
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => saveField({ status: 'Obsolete' })}>
-                      Mark obsolete
-                    </Button>
-                  )
-                )}
-              </div>
+              )}
             </Field>
 
             {/* Column only applies to on-board work (Committed/Resolved). Off-board cards
