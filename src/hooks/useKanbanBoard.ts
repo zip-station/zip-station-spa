@@ -5,6 +5,7 @@ import type {
   KanbanBoardResponse,
   KanbanCardResponse,
   KanbanCardDetailResponse,
+  KanbanAttachmentResponse,
   KanbanCardCommentResponse,
   KanbanStorySummaryResponse,
   CreateKanbanCardRequest,
@@ -143,6 +144,34 @@ export function useDeleteKanbanComment(companyId: string | null, projectId: stri
     mutationFn: (params: { cardId: string; commentId: string }) =>
       api.delete<void>(
         `${boardPath(companyId!, projectId!)}/cards/${params.cardId}/comments/${params.commentId}`,
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['kanbanCardDetail', companyId, projectId] })
+    },
+  })
+}
+
+export function useUploadKanbanAttachment(companyId: string | null, projectId: string | null) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: { cardId: string; file: File; onProgress?: (percent: number) => void }) =>
+      api.upload<KanbanAttachmentResponse>(
+        `${boardPath(companyId!, projectId!)}/cards/${params.cardId}/attachments`,
+        params.file,
+        params.onProgress,
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['kanbanCardDetail', companyId, projectId] })
+    },
+  })
+}
+
+export function useDeleteKanbanAttachment(companyId: string | null, projectId: string | null) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: { cardId: string; attachmentId: string }) =>
+      api.delete<void>(
+        `${boardPath(companyId!, projectId!)}/cards/${params.cardId}/attachments/${params.attachmentId}`,
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['kanbanCardDetail', companyId, projectId] })

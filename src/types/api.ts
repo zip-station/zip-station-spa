@@ -126,6 +126,17 @@ export interface KanbanCardResponse {
   createdByUserId?: string
   updatedByUserId?: string
   externalSources: KanbanCardExternalSourceResponse[]
+  attachments?: KanbanAttachmentResponse[]
+}
+
+/** A video file pinned to a story. `url` is a presigned S3 link (1h lifetime), populated on
+ *  the card detail endpoint and on upload. */
+export interface KanbanAttachmentResponse {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  url?: string
 }
 
 export type ExternalSourceType = 'Discord' | 'Link'

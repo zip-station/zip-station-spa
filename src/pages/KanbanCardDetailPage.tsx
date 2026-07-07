@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, Link, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Trash2, Save, ExternalLink, MessageSquare, Link as LinkIcon } from 'lucide-react'
+import { ArrowLeft, Loader2, Trash2, Save, ExternalLink, MessageSquare, Link as LinkIcon, Video } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -17,6 +17,8 @@ import {
   useDeleteKanbanCard,
   useAddKanbanComment,
   useDeleteKanbanComment,
+  useUploadKanbanAttachment,
+  useDeleteKanbanAttachment,
   useLinkTicket,
   useUnlinkTicket,
   useLinkStory,
@@ -30,6 +32,7 @@ import type {
   KanbanPriority,
   KanbanStoryStatus,
   UserResponse,
+  KanbanAttachmentResponse,
   KanbanCardCommentResponse,
   ExternalSourceType,
 } from '@/types/api'
@@ -43,6 +46,16 @@ import { ExternalSourcesPicker } from '@/components/Kanban/ExternalSourcesPicker
 import { MaxStoryInlinePanel } from '@/components/Max/MaxStoryInlinePanel'
 
 const priorities: KanbanPriority[] = ['Low', 'Normal', 'High', 'Urgent']
+
+// Mirror the server's limits (KanbanBoardController.MaxVideoSize / AllowedVideoContentTypes).
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024
+const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.webm,.m4v'
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 function externalSourceMeta(type: ExternalSourceType): { label: string; icon: LucideIcon; className: string } {
   switch (type) {
@@ -110,6 +123,8 @@ export function KanbanCardDetailPage() {
     [companyId, selectedProjectId],
   )
   const deleteCard = useDeleteKanbanCard(companyId, selectedProjectId)
+  const uploadAttachment = useUploadKanbanAttachment(companyId, selectedProjectId)
+  const deleteAttachment = useDeleteKanbanAttachment(companyId, selectedProjectId)
   const addComment = useAddKanbanComment(companyId, selectedProjectId)
   const linkTicket = useLinkTicket(companyId, selectedProjectId)
   const unlinkTicket = useUnlinkTicket(companyId, selectedProjectId)
@@ -129,6 +144,9 @@ export function KanbanCardDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [commentHtml, setCommentHtml] = useState('')
   const [commentKey, setCommentKey] = useState(0)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [attachmentError, setAttachmentError] = useState<string | null>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (detail?.card) {
@@ -217,6 +235,25 @@ export function KanbanCardDetailPage() {
   const handleDelete = async () => {
     await deleteCard.mutateAsync(card.id)
     navigate({ to: '/kanban' })
+  }
+
+  const handleVideoFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setAttachmentError(null)
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_VIDEO_SIZE) {
+        setAttachmentError(`${file.name} exceeds the 100MB limit.`)
+        continue
+      }
+      try {
+        await uploadAttachment.mutateAsync({ cardId: card.id, file, onProgress: setUploadProgress })
+      } catch (e) {
+        setAttachmentError(e instanceof Error ? e.message : 'Upload failed')
+      } finally {
+        setUploadProgress(null)
+      }
+    }
+    if (videoInputRef.current) videoInputRef.current.value = ''
   }
 
   const isResolved = board?.resolvedColumnId === card.columnId
@@ -320,6 +357,53 @@ export function KanbanCardDetailPage() {
                 onImageUpload={uploadImage}
               />
             </div>
+
+            {(canEdit || (card.attachments?.length ?? 0) > 0) && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-medium">Videos</h3>
+                  {canEdit && (
+                    <>
+                      <input
+                        ref={videoInputRef}
+                        type="file"
+                        accept={VIDEO_ACCEPT}
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleVideoFiles(e.target.files)}
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => videoInputRef.current?.click()}
+                        disabled={uploadProgress != null}
+                      >
+                        <Video className="mr-1.5 h-3.5 w-3.5" />
+                        {uploadProgress != null ? `Uploading... ${uploadProgress}%` : 'Add video'}
+                      </Button>
+                    </>
+                  )}
+                </div>
+                {attachmentError && <p className="text-xs text-destructive">{attachmentError}</p>}
+                {(card.attachments?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No videos attached. MP4, MOV, WebM or M4V up to 100MB.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {card.attachments!.map((att) => (
+                      <VideoAttachmentItem
+                        key={att.id}
+                        attachment={att}
+                        canDelete={canEdit}
+                        onDelete={() => deleteAttachment.mutate({ cardId: card.id, attachmentId: att.id })}
+                        isDeleting={deleteAttachment.isPending}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-3">
               <h3 className="text-sm font-medium">Activity</h3>
@@ -554,6 +638,70 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div className="space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground">{label}</label>
       {children}
+    </div>
+  )
+}
+
+function VideoAttachmentItem({
+  attachment,
+  canDelete,
+  onDelete,
+  isDeleting,
+}: {
+  attachment: KanbanAttachmentResponse
+  canDelete?: boolean
+  onDelete?: () => void
+  isDeleting?: boolean
+}) {
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <div className="group min-w-0 overflow-hidden rounded-md border bg-background">
+      {attachment.url ? (
+        <video controls preload="metadata" src={attachment.url} className="aspect-video w-full bg-black" />
+      ) : (
+        <div className="flex aspect-video w-full items-center justify-center bg-muted text-xs text-muted-foreground">
+          Video unavailable
+        </div>
+      )}
+      <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate font-medium text-foreground" title={attachment.fileName}>
+          {attachment.fileName}
+        </span>
+        <span className="shrink-0">{formatFileSize(attachment.sizeBytes)}</span>
+        {canDelete && (
+          <div className="ml-auto shrink-0">
+            {!confirming ? (
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
+                title="Delete video"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => { onDelete?.(); setConfirming(false) }}
+                  disabled={isDeleting}
+                  className="rounded px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  className="rounded px-2 py-0.5 text-xs hover:bg-accent"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
