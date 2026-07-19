@@ -5,18 +5,39 @@ import { Link2, Plus, X, Loader2, ExternalLink, Search } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { api } from '@/lib/api'
-import type { KanbanStorySummaryResponse } from '@/types/api'
+import type { CreateKanbanCardRequest, KanbanStorySummaryResponse, UserResponse } from '@/types/api'
+import { useKanbanBoard, useCreateKanbanCard } from '@/hooks/useKanbanBoard'
 import { getCardTypeBadge, formatStoryId } from './kanbanStyles'
+import { CreateCardModal } from './CreateCardModal'
 
 interface LinkedStoriesSectionProps {
   companyId: string
+  projectId: string
   ticketId: string
+  /** Prefills the new story's title when creating one from this ticket. */
+  ticketSubject?: string
   canEdit: boolean
 }
 
-export function LinkedStoriesSection({ companyId, ticketId, canEdit }: LinkedStoriesSectionProps) {
+export function LinkedStoriesSection({ companyId, projectId, ticketId, ticketSubject, canEdit }: LinkedStoriesSectionProps) {
   const queryClient = useQueryClient()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+
+  // Only fetched once the create modal opens — the board supplies custom story types.
+  const { data: board } = useKanbanBoard(companyId, createOpen ? projectId : null)
+  const { data: members } = useQuery({
+    queryKey: ['companyMembers', companyId],
+    queryFn: () => api.get<UserResponse[]>(`/api/v1/users/company/${companyId}`),
+    enabled: createOpen && !!companyId,
+  })
+  const createCard = useCreateKanbanCard(companyId, projectId)
+
+  // New stories land in the reviewed backlog (off-board) and link back to this ticket.
+  const handleCreate = async (data: CreateKanbanCardRequest) => {
+    await createCard.mutateAsync({ ...data, status: 'Backlog', linkedTicketIds: [ticketId] })
+    queryClient.invalidateQueries({ queryKey: ['linkedStories', companyId, ticketId] })
+  }
 
   const { data: stories, isLoading } = useQuery({
     queryKey: ['linkedStories', companyId, ticketId],
@@ -60,10 +81,16 @@ export function LinkedStoriesSection({ companyId, ticketId, canEdit }: LinkedSto
           )}
         </h3>
         {canEdit && (
-          <Button size="sm" variant="outline" onClick={() => setPickerOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Link Story
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Create Story
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setPickerOpen(true)}>
+              <Link2 className="mr-1.5 h-3.5 w-3.5" />
+              Link Story
+            </Button>
+          </div>
         )}
       </div>
 
@@ -129,6 +156,16 @@ export function LinkedStoriesSection({ companyId, ticketId, canEdit }: LinkedSto
           ))}
         </ul>
       )}
+
+      <CreateCardModal
+        open={createOpen}
+        columnId=""
+        members={members ?? []}
+        customCardTypes={board?.customCardTypes}
+        initialTitle={ticketSubject}
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreate}
+      />
 
       {pickerOpen && (
         <StoryPicker

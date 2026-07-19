@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
+import { HtmlContent } from '@/components/ui/HtmlContent'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useSelectedProject } from '@/hooks/useSelectedProject'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -763,9 +764,9 @@ function CommentItem({
           </div>
         )}
       </div>
-      <div
+      <HtmlContent
         className="prose prose-sm max-w-none dark:prose-invert break-words [overflow-wrap:anywhere]"
-        dangerouslySetInnerHTML={{ __html: comment.bodyHtml }}
+        html={comment.bodyHtml}
       />
     </div>
   )

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
+import { HtmlContent } from '@/components/ui/HtmlContent'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useTranslation } from 'react-i18next'
@@ -1064,7 +1065,9 @@ export function TicketDetailPage() {
         {companyId && (
           <LinkedStoriesSection
             companyId={companyId}
+            projectId={ticket.projectId}
             ticketId={ticket.id}
+            ticketSubject={ticket.subject}
             canEdit={hasPermission('Kanban.Edit')}
           />
         )}
@@ -1134,7 +1137,7 @@ export function TicketDetailPage() {
                 const { newContent, quotedContent } = splitQuotedHtml(msg.bodyHtml)
                 return (
                   <>
-                    <div className="prose prose-sm max-w-none dark:prose-invert text-sm" dangerouslySetInnerHTML={{ __html: newContent }} />
+                    <HtmlContent className="prose prose-sm max-w-none dark:prose-invert text-sm" html={newContent} />
                     {quotedContent && (
                       <>
                         <button
@@ -1148,7 +1151,7 @@ export function TicketDetailPage() {
                           {isQuoteExpanded ? '▼ Hide quoted text' : '▶ Show quoted text'}
                         </button>
                         {isQuoteExpanded && (
-                          <div className="mt-2 border-l-2 border-muted pl-3 opacity-60 prose prose-sm max-w-none dark:prose-invert text-sm" dangerouslySetInnerHTML={{ __html: quotedContent }} />
+                          <HtmlContent className="mt-2 border-l-2 border-muted pl-3 opacity-60 prose prose-sm max-w-none dark:prose-invert text-sm" html={quotedContent} />
                         )}
                       </>
                     )}

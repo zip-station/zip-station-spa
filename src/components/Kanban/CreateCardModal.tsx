@@ -16,13 +16,15 @@ interface CreateCardModalProps {
   columnId: string
   members: UserResponse[]
   customCardTypes?: KanbanCardTypeResponse[]
+  /** Prefill for the title field (e.g. the ticket subject when creating from a ticket). */
+  initialTitle?: string
   onClose: () => void
   onCreate: (data: CreateKanbanCardRequest) => Promise<void>
 }
 
 const priorities: KanbanPriority[] = ['Low', 'Normal', 'High', 'Urgent']
 
-export function CreateCardModal({ open, columnId, members, customCardTypes, onClose, onCreate }: CreateCardModalProps) {
+export function CreateCardModal({ open, columnId, members, customCardTypes, initialTitle, onClose, onCreate }: CreateCardModalProps) {
   const typeOptions = cardTypeOptions(customCardTypes)
   const [title, setTitle] = useState('')
   const [type, setType] = useState<KanbanCardType>('Feature')
@@ -35,7 +37,7 @@ export function CreateCardModal({ open, columnId, members, customCardTypes, onCl
 
   useEffect(() => {
     if (open) {
-      setTitle('')
+      setTitle(initialTitle ?? '')
       setType('Feature')
       setPriority('Normal')
       setAssignee('')
@@ -43,7 +45,7 @@ export function CreateCardModal({ open, columnId, members, customCardTypes, onCl
       setTags([])
       setError(null)
     }
-  }, [open])
+  }, [open, initialTitle])
 
   if (!open) return null
 
