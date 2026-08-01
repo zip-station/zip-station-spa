@@ -362,6 +362,7 @@
   },
   "customerDetail": {
     "backToCustomers": "Zurück zu Kunden",
+    "backToTicket": "Zurück zum Ticket",
     "banned": "Gesperrt",
     "customerInfo": "Kundeninformationen",
     "name": "Name",

@@ -98,6 +98,9 @@ const customerDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/customers/$customerId',
   component: CustomerDetailPage,
+  validateSearch: (search: Record<string, unknown>) => ({
+    fromTicket: typeof search.fromTicket === 'string' ? search.fromTicket : undefined,
+  }),
 })
 
 const alertsRoute = createRoute({

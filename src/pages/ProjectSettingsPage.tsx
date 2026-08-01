@@ -84,6 +84,13 @@ interface ProjectDetailResponse {
       hasCredentials?: boolean
     }
     max?: MaxSettings
+    userLookup?: {
+      enabled: boolean
+      url: string
+      userIdField: string
+      authHeaderName?: string
+      hasAuthHeaderValue?: boolean
+    }
   }
 }
 
@@ -172,6 +179,13 @@ export function ProjectSettingsPage() {
   const [fsEndpoint, setFsEndpoint] = useState('')
   const [fsRegion, setFsRegion] = useState('')
 
+  // User lookup (external user id resolution on ticket creation)
+  const [ulEnabled, setUlEnabled] = useState(false)
+  const [ulUrl, setUlUrl] = useState('')
+  const [ulUserIdField, setUlUserIdField] = useState('')
+  const [ulAuthHeaderName, setUlAuthHeaderName] = useState('')
+  const [ulAuthHeaderValue, setUlAuthHeaderValue] = useState('')
+
   // Assignment
   const [assignmentMode, setAssignmentMode] = useState<string>('Manual')
 
@@ -241,6 +255,12 @@ export function ProjectSettingsPage() {
         setFsBucketName(s.fileStorage.bucketName)
         setFsEndpoint(s.fileStorage.endpoint)
         setFsRegion(s.fileStorage.region)
+      }
+      if (s.userLookup) {
+        setUlEnabled(s.userLookup.enabled)
+        setUlUrl(s.userLookup.url)
+        setUlUserIdField(s.userLookup.userIdField)
+        setUlAuthHeaderName(s.userLookup.authHeaderName || '')
       }
     }
   }, [project])
@@ -334,6 +354,17 @@ export function ProjectSettingsPage() {
       enabled: sigEnabled,
       signatureHtml: sigHtml,
       allowUserOverride: sigAllowUserOverride,
+    }
+
+    // Only send user lookup if configured at some point (url filled or previously saved)
+    if (ulUrl || project?.settings?.userLookup) {
+      data.userLookup = {
+        enabled: ulEnabled,
+        url: ulUrl,
+        userIdField: ulUserIdField,
+        authHeaderName: ulAuthHeaderName || undefined,
+        authHeaderValue: ulAuthHeaderValue || undefined,
+      }
     }
 
     // Only send file storage if bucket name is filled
@@ -871,6 +902,53 @@ export function ProjectSettingsPage() {
                 disabled={!spamAutoDenyEnabled}
               />
               <p className="text-xs text-muted-foreground">Emails with a score at or above this are automatically denied (requires auto-deny enabled).</p>
+            </div>
+          </div>
+        </div>
+        )}
+
+        {activeTab === 'intake' && (
+        <div className="rounded-lg border bg-card p-6">
+          {/* User Lookup */}
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold">{t('projectSettings.userLookupTitle', 'User Lookup')}</h3>
+              <p className="text-sm text-muted-foreground">
+                {t('projectSettings.userLookupDesc', 'When a ticket is created, call your API with the customer\'s email and save the returned user ID to their customer profile.')}
+              </p>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={ulEnabled} onChange={(e) => setUlEnabled(e.target.checked)} className="h-4 w-4" />
+              <span className="text-sm font-medium">{ulEnabled ? t('projectSettings.enabled', 'Enabled') : t('projectSettings.disabled', 'Disabled')}</span>
+            </label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <label className="text-sm font-medium">{t('projectSettings.userLookupUrl', 'Lookup URL')}</label>
+              <Input value={ulUrl} onChange={(e) => setUlUrl(e.target.value)} placeholder="https://api.example.com/users/lookup?email={email}" />
+              <p className="text-xs text-muted-foreground">
+                {t('projectSettings.userLookupUrlHint', 'Called with GET. Use an {email} placeholder, or the email is appended as an ?email= query parameter.')}
+              </p>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <label className="text-sm font-medium">{t('projectSettings.userLookupUserIdField', 'User ID Field')}</label>
+              <Input value={ulUserIdField} onChange={(e) => setUlUserIdField(e.target.value)} placeholder="userInfo.id" />
+              <p className="text-xs text-muted-foreground">
+                {t('projectSettings.userLookupUserIdFieldHint', 'Dotted path to the user ID in the JSON response, e.g. "userInfo.id" for { userInfo: { id: 1 } }. Use numbers to index arrays, e.g. "results.0.id".')}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">{t('projectSettings.userLookupAuthHeaderName', 'Auth Header Name (optional)')}</label>
+              <Input value={ulAuthHeaderName} onChange={(e) => setUlAuthHeaderName(e.target.value)} placeholder="X-Api-Key" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">{t('projectSettings.userLookupAuthHeaderValue', 'Auth Header Value (optional)')}</label>
+              <PasswordInput
+                value={ulAuthHeaderValue}
+                onChange={(e) => setUlAuthHeaderValue(e.target.value)}
+                placeholder={project?.settings?.userLookup?.hasAuthHeaderValue ? t('projectSettings.savedLeaveBlank', 'Saved. Leave blank to keep existing.') : ''}
+              />
             </div>
           </div>
         </div>

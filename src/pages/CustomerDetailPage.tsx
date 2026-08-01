@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ArrowLeft, Loader2, Save, Plus, Trash2, Ban } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Toast } from '@/components/ui/Toast'
@@ -21,6 +21,7 @@ interface CustomerResponse {
   notes?: string
   isBanned: boolean
   properties: Record<string, string>
+  externalUserId?: string
   openTicketCount: number
   closedTicketCount: number
   totalTicketCount: number
@@ -47,6 +48,7 @@ const statusColors: Record<string, string> = {
 
 export function CustomerDetailPage() {
   const { customerId } = useParams({ strict: false }) as { customerId: string }
+  const { fromTicket } = useSearch({ from: '/customers/$customerId' })
   const { companyId } = useCurrentUser()
   const { hasPermission } = usePermissions()
   const { t } = useTranslation()
@@ -159,9 +161,15 @@ export function CustomerDetailPage() {
       {saved && <Toast message={t('customerDetail.customerUpdated')} type="success" onClose={() => setSaved(false)} />}
 
       <div className="mb-6">
-        <Link to="/customers" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> {t('customerDetail.backToCustomers')}
-        </Link>
+        {fromTicket ? (
+          <Link to="/tickets/$ticketId" params={{ ticketId: fromTicket }} className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" /> {t('customerDetail.backToTicket')}
+          </Link>
+        ) : (
+          <Link to="/customers" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" /> {t('customerDetail.backToCustomers')}
+          </Link>
+        )}
         <div className="flex items-center gap-3">
           <h2 className="text-2xl font-bold tracking-tight">{customer.name || customer.email}</h2>
           {customer.isBanned && (
@@ -170,7 +178,14 @@ export function CustomerDetailPage() {
             </span>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{customer.email}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {customer.email}
+          {customer.externalUserId && (
+            <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+              {t('customerDetail.externalUserId', 'User ID')}: {customer.externalUserId}
+            </span>
+          )}
+        </p>
         <p className="text-xs text-muted-foreground">
           {t('customerDetail.ticketSummary', { open: customer.openTicketCount, total: customer.totalTicketCount })} &middot; {t('customerDetail.since', { date: formatDate(customer.createdOnDateTime) })}
         </p>

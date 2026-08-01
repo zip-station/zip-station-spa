@@ -130,7 +130,7 @@ export function CustomersPage() {
                 <div className="flex items-center justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <Link to="/customers/$customerId" params={{ customerId: customer.id }} className="font-medium hover:underline hover:text-primary">
+                      <Link to="/customers/$customerId" params={{ customerId: customer.id }} search={{ fromTicket: undefined }} className="font-medium hover:underline hover:text-primary">
                         {customer.name || customer.email}
                       </Link>
                       {customer.isBanned && (

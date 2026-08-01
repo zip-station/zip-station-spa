@@ -51,7 +51,7 @@ interface TicketMessageResponse {
   sendError?: string
   sentOnDateTime: number
   createdOnDateTime: number
-  attachments?: { id: string; fileName: string; contentType: string; sizeBytes: number }[]
+  attachments?: { id: string; fileName: string; contentType: string; sizeBytes: number; url?: string }[]
 }
 
 interface TicketDetailData {
@@ -62,6 +62,18 @@ interface TicketDetailData {
 
 /** Split HTML content into new content and quoted reply content */
 function splitQuotedHtml(html: string): { newContent: string; quotedContent: string | null } {
+  // Strategy 0: Samsung/Android Mail — a "Sent from my ..." composer signature followed by
+  // the previous message inlined with NO quote wrapper. Everything after the signature is
+  // quoted history; only split when real quote markers follow so a bare signature doesn't fold.
+  const sigMatch = html.match(/^([\s\S]*?)(<div[^>]*id="composer_signature"[\s\S]*)$/i)
+  if (
+    sigMatch &&
+    sigMatch[1].length > 0 &&
+    /<blockquote|gmail_quote|divRplyFwdMsg|-{3,}\s*Original message|On\s[^<]{10,300}\swrote:|From:\s/i.test(sigMatch[2])
+  ) {
+    return { newContent: sigMatch[1], quotedContent: sigMatch[2] }
+  }
+
   // Strategy 1: Known wrapper classes/IDs — try all patterns, pick earliest split
   const wrapperPatterns = [
     /^([\s\S]*?)(<div\s+id="appendonsend"[\s\S]*)$/i,           // Outlook appendonsend
@@ -87,6 +99,15 @@ function splitQuotedHtml(html: string): { newContent: string; quotedContent: str
     let splitIdx = onWroteIdx
     const tagStart = html.lastIndexOf('<', onWroteIdx)
     if (tagStart >= 0 && tagStart > onWroteIdx - 50) splitIdx = tagStart
+    return { newContent: html.slice(0, splitIdx), quotedContent: html.slice(splitIdx) }
+  }
+
+  // Strategy 2.5: "-------- Original message --------" separator (Samsung/Android)
+  const origMsgIdx = html.search(/-{3,}\s*Original message\s*-{3,}/i)
+  if (origMsgIdx > 0) {
+    let splitIdx = origMsgIdx
+    const tagStart = html.lastIndexOf('<', origMsgIdx)
+    if (tagStart >= 0 && tagStart > origMsgIdx - 50) splitIdx = tagStart
     return { newContent: html.slice(0, splitIdx), quotedContent: html.slice(splitIdx) }
   }
 
@@ -117,9 +138,8 @@ function splitQuotedText(text: string): { newContent: string; quotedContent: str
     if (/^On .+/i.test(trimmed) && i + 1 < lines.length && /^\s*wrote:\s*$/i.test(lines[i + 1]))
       return { newContent: lines.slice(0, i).join('\n').trimEnd(), quotedContent: lines.slice(i).join('\n') }
 
-    // Forwarded / Original message
-    if (trimmed.startsWith('---------- Forwarded message') ||
-        trimmed.startsWith('---------- Original Message'))
+    // Forwarded / Original message — dash count varies by client (Gmail 10, Samsung 8)
+    if (/^-{3,}\s*(Forwarded message|Original message)/i.test(trimmed))
       return { newContent: lines.slice(0, i).join('\n').trimEnd(), quotedContent: lines.slice(i).join('\n') }
 
     // "From: user@example.com" (Outlook forwards) — not on first line
@@ -245,12 +265,13 @@ export function TicketDetailPage() {
   const { data: customerData } = useQuery({
     queryKey: ['customerByEmail', companyId, customerEmail],
     queryFn: () =>
-      api.get<{ totalResultCount: number; results: { id: string }[] }>(
+      api.get<{ totalResultCount: number; results: { id: string; externalUserId?: string }[] }>(
         `/api/v1/companies/${companyId}/customers?email=${encodeURIComponent(customerEmail!)}&page=1&resultsPerPage=1`
       ),
     enabled: !!companyId && !!customerEmail,
   })
   const customerId = customerData?.results?.[0]?.id
+  const customerExternalUserId = customerData?.results?.[0]?.externalUserId
 
   // Draft: fetch on load
   const { data: draftData } = useQuery({
@@ -428,22 +449,27 @@ export function TicketDetailPage() {
       // Upload pending files as attachments, then trigger send
       if (hasPendingAttachments) {
         setUploading(true)
-        for (const file of pendingFiles) {
-          try {
-            setUploadProgress((prev) => ({ ...prev, [file.name]: 0 }))
-            await api.upload(
-              `/api/v1/companies/${companyId}/tickets/${ticketId}/messages/${msg.id}/attachments`,
-              file,
-              (percent) => setUploadProgress((prev) => ({ ...prev, [file.name]: percent }))
-            )
-          } catch (err) {
-            console.error('Failed to upload attachment:', file.name, err)
+        try {
+          for (const file of pendingFiles) {
+            try {
+              setUploadProgress((prev) => ({ ...prev, [file.name]: 0 }))
+              await api.upload(
+                `/api/v1/companies/${companyId}/tickets/${ticketId}/messages/${msg.id}/attachments`,
+                file,
+                (percent) => setUploadProgress((prev) => ({ ...prev, [file.name]: percent }))
+              )
+            } catch (err) {
+              console.error('Failed to upload attachment:', file.name, err)
+            }
           }
+          // All attachments uploaded — trigger the email send (internal notes are never emailed)
+          if (!body.isInternalNote) {
+            await api.post(`/api/v1/companies/${companyId}/tickets/${ticketId}/messages/${msg.id}/send`)
+          }
+        } finally {
+          setUploading(false)
+          setUploadProgress({})
         }
-        // All attachments uploaded — now trigger the email send
-        await api.post(`/api/v1/companies/${companyId}/tickets/${ticketId}/messages/${msg.id}/send`)
-        setUploading(false)
-        setUploadProgress({})
       }
 
       return msg
@@ -719,11 +745,16 @@ export function TicketDetailPage() {
                 <span className="text-sm text-muted-foreground">
                   {t('ticketDetail.customer')}:{' '}
                   {customerId ? (
-                    <Link to="/customers/$customerId" params={{ customerId }} className="text-primary hover:underline">
+                    <Link to="/customers/$customerId" params={{ customerId }} search={{ fromTicket: ticketId }} className="text-primary hover:underline">
                       {ticket.customerName ? `${ticket.customerName} (${ticket.customerEmail})` : ticket.customerEmail}
                     </Link>
                   ) : (
                     <>{ticket.customerName ? `${ticket.customerName} (${ticket.customerEmail})` : ticket.customerEmail}</>
+                  )}
+                  {customerExternalUserId && (
+                    <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                      {t('ticketDetail.externalUserId', 'User ID')}: {customerExternalUserId}
+                    </span>
                   )}
                 </span>
               )}
@@ -1183,7 +1214,17 @@ export function TicketDetailPage() {
               )
             })()}
             {msg.attachments && msg.attachments.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 space-y-2">
+                {msg.attachments
+                  .filter((att) => att.url && (att.contentType.startsWith('image/') || att.contentType.startsWith('video/')))
+                  .map((att) =>
+                    att.contentType.startsWith('image/') ? (
+                      <img key={att.id} src={att.url} alt={att.fileName} className="max-h-80 max-w-full rounded-md border object-contain" />
+                    ) : (
+                      <video key={att.id} src={att.url} controls preload="metadata" className="max-h-80 w-full max-w-xl rounded-md border bg-black" />
+                    )
+                  )}
+                <div className="flex flex-wrap gap-2">
                 {msg.attachments.map((att) => (
                   <button
                     key={att.id}
@@ -1210,6 +1251,7 @@ export function TicketDetailPage() {
                     <span className="text-muted-foreground">({formatFileSize(att.sizeBytes)})</span>
                   </button>
                 ))}
+                </div>
               </div>
             )}
           </div>
@@ -1368,9 +1410,10 @@ export function TicketDetailPage() {
                 className="hidden"
                 onChange={(e) => {
                   const files = Array.from(e.target.files || [])
-                  const valid = files.filter((f) => f.size <= 10 * 1024 * 1024)
+                  const limitFor = (f: File) => (f.type.startsWith('video/') ? 100 : 10) * 1024 * 1024
+                  const valid = files.filter((f) => f.size <= limitFor(f))
                   if (valid.length < files.length) {
-                    alert('Some files exceed the 10MB limit and were not added.')
+                    alert('Some files exceed the size limit (10MB, or 100MB for videos) and were not added.')
                   }
                   setPendingFiles((prev) => [...prev, ...valid])
                   e.target.value = ''

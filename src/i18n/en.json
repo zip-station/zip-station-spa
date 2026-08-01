@@ -366,6 +366,7 @@
   },
   "customerDetail": {
     "backToCustomers": "Back to Customers",
+    "backToTicket": "Back to Ticket",
     "banned": "Banned",
     "customerInfo": "Customer Info",
     "name": "Name",
