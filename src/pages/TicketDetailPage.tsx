@@ -11,6 +11,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api'
+import { maxSizeFor, SIZE_LIMIT_SUMMARY } from '@/lib/attachments'
 import { copyToClipboard } from '@/lib/utils'
 import type { UserResponse, TicketSummaryResponse } from '@/types/api'
 import { LinkedStoriesSection } from '@/components/Kanban/LinkedStoriesSection'
@@ -1410,10 +1411,9 @@ export function TicketDetailPage() {
                 className="hidden"
                 onChange={(e) => {
                   const files = Array.from(e.target.files || [])
-                  const limitFor = (f: File) => (f.type.startsWith('video/') ? 100 : 10) * 1024 * 1024
-                  const valid = files.filter((f) => f.size <= limitFor(f))
+                  const valid = files.filter((f) => f.size <= maxSizeFor(f))
                   if (valid.length < files.length) {
-                    alert('Some files exceed the size limit (10MB, or 100MB for videos) and were not added.')
+                    alert(`Some files exceed the size limit (${SIZE_LIMIT_SUMMARY}) and were not added.`)
                   }
                   setPendingFiles((prev) => [...prev, ...valid])
                   e.target.value = ''

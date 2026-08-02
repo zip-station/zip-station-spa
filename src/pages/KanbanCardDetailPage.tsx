@@ -44,6 +44,7 @@ import {
   useRemoveExternalSource,
 } from '@/hooks/useKanbanBoard'
 import { api } from '@/lib/api'
+import { isVideo, isImage, maxSizeFor, sizeLimitMessage, MAX_FILE_SIZE, MAX_VIDEO_SIZE } from '@/lib/attachments'
 import type {
   KanbanCardType,
   KanbanPriority,
@@ -63,19 +64,6 @@ import { ExternalSourcesPicker } from '@/components/Kanban/ExternalSourcesPicker
 import { MaxStoryInlinePanel } from '@/components/Max/MaxStoryInlinePanel'
 
 const priorities: KanbanPriority[] = ['Low', 'Normal', 'High', 'Urgent']
-
-// Mirror the server's AttachmentPolicy so oversized files fail before the upload round-trip.
-// The type allow-list is deliberately not mirrored — the server owns it, and it accepts
-// application/octet-stream, so a client-side accept filter would reject more than the API does.
-const MAX_VIDEO_SIZE = 100 * 1024 * 1024
-const MAX_FILE_SIZE = 10 * 1024 * 1024
-
-const isVideo = (contentType: string) => contentType.startsWith('video/')
-const isImage = (contentType: string) => contentType.startsWith('image/')
-
-function maxSizeFor(file: File): number {
-  return isVideo(file.type) ? MAX_VIDEO_SIZE : MAX_FILE_SIZE
-}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -267,9 +255,8 @@ export function KanbanCardDetailPage() {
     if (!files || files.length === 0) return
     setAttachmentError(null)
     for (const file of Array.from(files)) {
-      const limit = maxSizeFor(file)
-      if (file.size > limit) {
-        setAttachmentError(`${file.name} exceeds the ${limit / (1024 * 1024)}MB limit.`)
+      if (file.size > maxSizeFor(file)) {
+        setAttachmentError(sizeLimitMessage(file))
         continue
       }
       try {
@@ -413,7 +400,8 @@ export function KanbanCardDetailPage() {
                 {attachmentError && <p className="text-xs text-destructive">{attachmentError}</p>}
                 {(card.attachments?.length ?? 0) === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No files attached. Documents, images and archives up to 10MB; video up to 100MB.
+                    No files attached. Documents, images and archives up to {MAX_FILE_SIZE / (1024 * 1024)}MB; video up to{' '}
+                    {MAX_VIDEO_SIZE / (1024 * 1024)}MB.
                   </p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
