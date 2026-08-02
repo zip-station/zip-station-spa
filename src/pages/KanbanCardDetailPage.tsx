@@ -1,7 +1,23 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate, Link, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Trash2, Save, ExternalLink, MessageSquare, Link as LinkIcon, Video } from 'lucide-react'
+import {
+  ArrowLeft,
+  Loader2,
+  Trash2,
+  Save,
+  ExternalLink,
+  MessageSquare,
+  Link as LinkIcon,
+  Paperclip,
+  Download,
+  // Aliased: the bare name would shadow the DOM `File` type used for upload handlers.
+  File as FileIcon,
+  FileText,
+  FileCode,
+  FileArchive,
+  FileAudio,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -48,9 +64,18 @@ import { MaxStoryInlinePanel } from '@/components/Max/MaxStoryInlinePanel'
 
 const priorities: KanbanPriority[] = ['Low', 'Normal', 'High', 'Urgent']
 
-// Mirror the server's limits (KanbanBoardController.MaxVideoSize / AllowedVideoContentTypes).
+// Mirror the server's AttachmentPolicy so oversized files fail before the upload round-trip.
+// The type allow-list is deliberately not mirrored — the server owns it, and it accepts
+// application/octet-stream, so a client-side accept filter would reject more than the API does.
 const MAX_VIDEO_SIZE = 100 * 1024 * 1024
-const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.webm,.m4v'
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+
+const isVideo = (contentType: string) => contentType.startsWith('video/')
+const isImage = (contentType: string) => contentType.startsWith('image/')
+
+function maxSizeFor(file: File): number {
+  return isVideo(file.type) ? MAX_VIDEO_SIZE : MAX_FILE_SIZE
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -147,7 +172,7 @@ export function KanbanCardDetailPage() {
   const [commentKey, setCommentKey] = useState(0)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
-  const videoInputRef = useRef<HTMLInputElement>(null)
+  const attachmentInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (detail?.card) {
@@ -238,12 +263,13 @@ export function KanbanCardDetailPage() {
     navigate({ to: '/kanban' })
   }
 
-  const handleVideoFiles = async (files: FileList | null) => {
+  const handleAttachmentFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
     setAttachmentError(null)
     for (const file of Array.from(files)) {
-      if (file.size > MAX_VIDEO_SIZE) {
-        setAttachmentError(`${file.name} exceeds the 100MB limit.`)
+      const limit = maxSizeFor(file)
+      if (file.size > limit) {
+        setAttachmentError(`${file.name} exceeds the ${limit / (1024 * 1024)}MB limit.`)
         continue
       }
       try {
@@ -254,7 +280,7 @@ export function KanbanCardDetailPage() {
         setUploadProgress(null)
       }
     }
-    if (videoInputRef.current) videoInputRef.current.value = ''
+    if (attachmentInputRef.current) attachmentInputRef.current.value = ''
   }
 
   const isResolved = board?.resolvedColumnId === card.columnId
@@ -362,25 +388,24 @@ export function KanbanCardDetailPage() {
             {(canEdit || (card.attachments?.length ?? 0) > 0) && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium">Videos</h3>
+                  <h3 className="text-sm font-medium">Attachments</h3>
                   {canEdit && (
                     <>
                       <input
-                        ref={videoInputRef}
+                        ref={attachmentInputRef}
                         type="file"
-                        accept={VIDEO_ACCEPT}
                         multiple
                         className="hidden"
-                        onChange={(e) => handleVideoFiles(e.target.files)}
+                        onChange={(e) => handleAttachmentFiles(e.target.files)}
                       />
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => videoInputRef.current?.click()}
+                        onClick={() => attachmentInputRef.current?.click()}
                         disabled={uploadProgress != null}
                       >
-                        <Video className="mr-1.5 h-3.5 w-3.5" />
-                        {uploadProgress != null ? `Uploading... ${uploadProgress}%` : 'Add video'}
+                        <Paperclip className="mr-1.5 h-3.5 w-3.5" />
+                        {uploadProgress != null ? `Uploading... ${uploadProgress}%` : 'Add file'}
                       </Button>
                     </>
                   )}
@@ -388,14 +413,15 @@ export function KanbanCardDetailPage() {
                 {attachmentError && <p className="text-xs text-destructive">{attachmentError}</p>}
                 {(card.attachments?.length ?? 0) === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No videos attached. MP4, MOV, WebM or M4V up to 100MB.
+                    No files attached. Documents, images and archives up to 10MB; video up to 100MB.
                   </p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {card.attachments!.map((att) => (
-                      <VideoAttachmentItem
+                      <AttachmentItem
                         key={att.id}
                         attachment={att}
+                        downloadPath={`/api/v1/companies/${companyId}/projects/${selectedProjectId}/board/cards/${card.id}/attachments/${att.id}`}
                         canDelete={canEdit}
                         onDelete={() => deleteAttachment.mutate({ cardId: card.id, attachmentId: att.id })}
                         isDeleting={deleteAttachment.isPending}
@@ -643,26 +669,65 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function VideoAttachmentItem({
+/** Icon for a file we can't preview. Broad buckets only — enough to tell a zip from a doc. */
+function fileIconFor(contentType: string, fileName: string): LucideIcon {
+  if (contentType.startsWith('audio/')) return FileAudio
+  if (contentType === 'application/zip' || contentType === 'application/x-zip-compressed') return FileArchive
+  if (contentType === 'application/json' || contentType.endsWith('/xml') || /\.(json|xml|ya?ml)$/i.test(fileName)) return FileCode
+  if (contentType.startsWith('text/') || contentType === 'application/pdf') return FileText
+  return FileIcon
+}
+
+function AttachmentItem({
   attachment,
+  downloadPath,
   canDelete,
   onDelete,
   isDeleting,
 }: {
   attachment: KanbanAttachmentResponse
+  downloadPath: string
   canDelete?: boolean
   onDelete?: () => void
   isDeleting?: boolean
 }) {
   const [confirming, setConfirming] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState(false)
+
+  const video = isVideo(attachment.contentType)
+  const image = isImage(attachment.contentType)
+  const Icon = fileIconFor(attachment.contentType, attachment.fileName)
+
+  // Always pull through the API rather than the presigned URL — it stamps the real filename
+  // via Content-Disposition, so documents save as "notes.json" instead of their storage key.
+  const handleDownload = async () => {
+    setDownloading(true)
+    setDownloadError(false)
+    try {
+      const blob = await api.downloadBlob(downloadPath)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = attachment.fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      setDownloadError(true)
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <div className="group min-w-0 overflow-hidden rounded-md border bg-background">
-      {attachment.url ? (
+      {video && attachment.url ? (
         <video controls preload="metadata" src={attachment.url} className="aspect-video w-full bg-black" />
+      ) : image && attachment.url ? (
+        <img src={attachment.url} alt={attachment.fileName} className="aspect-video w-full bg-muted object-contain" />
       ) : (
-        <div className="flex aspect-video w-full items-center justify-center bg-muted text-xs text-muted-foreground">
-          Video unavailable
+        <div className="flex aspect-video w-full items-center justify-center bg-muted">
+          <Icon className="h-8 w-8 text-muted-foreground" />
         </div>
       )}
       <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
@@ -670,14 +735,27 @@ function VideoAttachmentItem({
           {attachment.fileName}
         </span>
         <span className="shrink-0">{formatFileSize(attachment.sizeBytes)}</span>
-        {canDelete && (
-          <div className="ml-auto shrink-0">
-            {!confirming ? (
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="rounded p-1 hover:bg-accent disabled:opacity-50"
+            title={downloadError ? 'Download failed — try again' : `Download ${attachment.fileName}`}
+          >
+            {downloading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className={`h-3.5 w-3.5 ${downloadError ? 'text-destructive' : ''}`} />
+            )}
+          </button>
+          {canDelete && (
+            !confirming ? (
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
                 className="rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
-                title="Delete video"
+                title="Delete attachment"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -699,9 +777,9 @@ function VideoAttachmentItem({
                   Cancel
                 </button>
               </div>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
       </div>
     </div>
   )

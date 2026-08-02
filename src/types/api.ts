@@ -129,8 +129,10 @@ export interface KanbanCardResponse {
   attachments?: KanbanAttachmentResponse[]
 }
 
-/** A video file pinned to a story. `url` is a presigned S3 link (1h lifetime), populated on
- *  the card detail endpoint and on upload. */
+/** A file pinned to a story — any type the server's AttachmentPolicy allows, not just video.
+ *  `url` is a presigned S3 link (1h lifetime) populated on the card detail endpoint and on
+ *  upload; it's only useful for inline preview of images/video. Everything else should be
+ *  fetched through the download endpoint, which sets a proper filename. */
 export interface KanbanAttachmentResponse {
   id: string
   fileName: string
