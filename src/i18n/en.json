@@ -40,7 +40,8 @@
     "roles": "Permissions",
     "settings": "Settings",
     "project": "Project",
-    "allProjects": "All Projects"
+    "allProjects": "All Projects",
+    "setupGuide": "Setup Guide"
   },
   "auth": {
     "signIn": "Sign In",
@@ -317,7 +318,9 @@
     "contactFormExampleTitle": "Example email body the parser understands:",
     "projectNotFound": "Project not found.",
     "errorMinLength": "Minimum length cannot be less than 3.",
-    "errorMaxLength": "Maximum length cannot be less than minimum length."
+    "errorMaxLength": "Maximum length cannot be less than minimum length.",
+    "setupGuideHint": "Prefer a guided walkthrough?",
+    "setupGuideLink": "Open the Setup Guide"
   },
   "settings": {
     "title": "Settings",
@@ -636,5 +639,28 @@
       "90d": "90 days",
       "1y": "1 year"
     }
+  },
+  "setupGuide": {
+    "navTitle": "Setup Guide",
+    "title": "Setup Guide",
+    "subtitle": "Optional features, one easy step at a time. Everything here can also be changed later in settings.",
+    "progress": "{{done}} of {{total}} complete",
+    "dismiss": "Hide this guide — I'll configure things in settings myself",
+    "restore": "Show this guide in the sidebar again",
+    "stepProject": "Create a project",
+    "stepProjectBlurb": "The home for your tickets and kanban board",
+    "stepEmail": "Connect email",
+    "stepEmailBlurb": "Turn a support mailbox into tickets",
+    "stepStorage": "Images & attachments",
+    "stepStorageBlurb": "File storage for tickets and stories",
+    "stepMax": "Max (AI assistant)",
+    "stepMaxBlurb": "Triage and draft replies with Claude",
+    "stepUserLookup": "User lookup",
+    "stepUserLookupBlurb": "Match tickets to your own user IDs",
+    "stepDiscord": "Discord intake",
+    "stepDiscordBlurb": "Forum posts become kanban stories",
+    "next": "Next",
+    "skip": "Skip for now",
+    "finish": "Done — go to dashboard"
   }
 }

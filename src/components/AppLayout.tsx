@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { Inbox, FolderOpen, Settings, Menu, X, LayoutDashboard, LogOut, Users, Mail, MessageSquare, ClipboardList, Bell, FileText, ChevronDown, HelpCircle, Shield, Trello, Sparkles } from 'lucide-react'
+import { Inbox, FolderOpen, Settings, Menu, X, LayoutDashboard, LogOut, Users, Mail, MessageSquare, ClipboardList, Bell, FileText, ChevronDown, HelpCircle, Shield, Trello, Sparkles, Rocket } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useSelectedProject } from '@/hooks/useSelectedProject'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { usePermissions } from '@/hooks/usePermissions'
+import { useSetupProgress } from '@/hooks/useSetupProgress'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api'
 
@@ -65,6 +66,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   })
   const openTicketCount = ticketCounts?.totalResultCount ?? 0
 
+  const setupProgress = useSetupProgress()
+
   return (
     <div className="flex h-screen flex-col bg-background overflow-hidden">
       {/* Mobile header */}
@@ -116,6 +119,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
           )}
 
           <nav className="mt-4 space-y-1 px-3">
+            {setupProgress.showInNav && (
+              <Link
+                to="/setup-guide"
+                search={{ step: undefined, projectId: undefined }}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  currentPath.startsWith('/setup-guide')
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+                onClick={() => setSidebarOpen(false)}
+              >
+                <Rocket className="h-4 w-4" />
+                {t('setupGuide.navTitle', 'Setup Guide')}
+                <span className="ml-auto flex h-5 items-center justify-center rounded-full bg-primary/15 px-2 text-xs font-bold text-primary">
+                  {setupProgress.completedCount}/{setupProgress.totalCount}
+                </span>
+              </Link>
+            )}
             {navItems.map((item) => {
               const isActive = item.href === '/'
                 ? currentPath === '/'

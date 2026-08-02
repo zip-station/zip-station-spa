@@ -22,6 +22,7 @@ import { RolesPage } from '@/pages/RolesPage'
 import { KanbanPage } from '@/pages/KanbanPage'
 import { KanbanCardDetailPage } from '@/pages/KanbanCardDetailPage'
 import { MaxTasksPage } from '@/pages/MaxTasksPage'
+import { SetupGuidePage } from '@/pages/SetupGuidePage'
 import { MaxQuestionsPage } from '@/pages/MaxQuestionsPage'
 import { MaxLayout } from '@/components/Max/MaxLayout'
 
@@ -142,6 +143,16 @@ const kanbanCardDetailRoute = createRoute({
   }),
 })
 
+const setupGuideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/setup-guide',
+  component: SetupGuidePage,
+  validateSearch: (search: Record<string, unknown>) => ({
+    step: typeof search.step === 'string' ? search.step : undefined,
+    projectId: typeof search.projectId === 'string' ? search.projectId : undefined,
+  }),
+})
+
 const maxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/max',
@@ -185,6 +196,7 @@ const routeTree = rootRoute.addChildren([
   reportsRoute,
   projectSettingsRoute,
   settingsRoute,
+  setupGuideRoute,
   kanbanRoute,
   kanbanCardDetailRoute,
   maxRoute.addChildren([maxIndexRoute, maxTasksRoute, maxQuestionsRoute]),

@@ -484,6 +484,16 @@ export function ProjectSettingsPage() {
         </Link>
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('projectSettings.title')}</h2>
         <p className="mt-1 text-muted-foreground">{project.name}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t('projectSettings.setupGuideHint', 'Prefer a guided walkthrough?')}{' '}
+          <Link
+            to="/setup-guide"
+            search={{ step: undefined, projectId }}
+            className="font-medium text-primary hover:underline"
+          >
+            {t('projectSettings.setupGuideLink', 'Open the Setup Guide')}
+          </Link>
+        </p>
       </div>
 
       {error && <Toast message={error} type="error" onClose={() => setError(null)} />}

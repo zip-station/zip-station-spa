@@ -280,12 +280,19 @@ export function SetupPage({ onComplete }: SetupPageProps) {
             <div className="space-y-2">
               <h2 className="text-2xl font-bold">You're all set!</h2>
               <p className="text-muted-foreground">
-                Your helpdesk is ready. Create your first project to start receiving tickets.
+                Your helpdesk is ready. Want to keep going? A short guided setup can walk you
+                through connecting email, image storage, AI ticket triage, and more — each step
+                optional, and you can come back to it any time.
               </p>
             </div>
-            <Button className="w-full" onClick={onComplete}>
-              Go to Dashboard <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+            <div className="space-y-3">
+              <Button className="w-full" onClick={() => { window.location.href = '/setup-guide' }}>
+                Continue Setup <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+              <Button variant="outline" className="w-full" onClick={onComplete}>
+                Skip for Now — Go to Dashboard
+              </Button>
+            </div>
           </div>
         )}
       </div>
