@@ -984,6 +984,9 @@ export function ProjectSettingsPage() {
                 onChange={(e) => setUlAuthHeaderValue(e.target.value)}
                 placeholder={project?.settings?.userLookup?.hasAuthHeaderValue ? t('projectSettings.savedLeaveBlank', 'Saved. Leave blank to keep existing.') : ''}
               />
+              <p className="text-xs text-muted-foreground">
+                {t('projectSettings.userLookupAuthHeaderHint', 'Sent exactly as typed — for an Authorization header include the scheme, e.g. "Bearer abc123".')}
+              </p>
             </div>
             <div className="space-y-2 sm:col-span-2">
               <label className="text-sm font-medium">{t('projectSettings.userLookupTest', 'Test with a sample email')}</label>
