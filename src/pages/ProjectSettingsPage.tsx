@@ -185,6 +185,9 @@ export function ProjectSettingsPage() {
   const [ulUserIdField, setUlUserIdField] = useState('')
   const [ulAuthHeaderName, setUlAuthHeaderName] = useState('')
   const [ulAuthHeaderValue, setUlAuthHeaderValue] = useState('')
+  const [ulTestEmail, setUlTestEmail] = useState('')
+  const [ulTesting, setUlTesting] = useState(false)
+  const [ulTestResult, setUlTestResult] = useState<{ success: boolean; extractedUserId?: string; error?: string; requestedUrl?: string } | null>(null)
 
   // Assignment
   const [assignmentMode, setAssignmentMode] = useState<string>('Manual')
@@ -379,6 +382,28 @@ export function ProjectSettingsPage() {
     }
 
     updateSettings.mutate(data)
+  }
+
+  const handleTestUserLookup = async () => {
+    setUlTesting(true)
+    setUlTestResult(null)
+    try {
+      const result = await api.post<{ success: boolean; extractedUserId?: string; error?: string; requestedUrl?: string }>(
+        `/api/v1/companies/${companyId}/projects/${projectId}/test-user-lookup`,
+        {
+          email: ulTestEmail,
+          url: ulUrl,
+          userIdField: ulUserIdField,
+          authHeaderName: ulAuthHeaderName || undefined,
+          authHeaderValue: ulAuthHeaderValue || undefined,
+        }
+      )
+      setUlTestResult(result)
+    } catch (err: unknown) {
+      setUlTestResult({ success: false, error: err instanceof Error ? err.message : t('projectSettings.testFailed') })
+    } finally {
+      setUlTesting(false)
+    }
   }
 
   const handleTestImap = async () => {
@@ -959,6 +984,29 @@ export function ProjectSettingsPage() {
                 onChange={(e) => setUlAuthHeaderValue(e.target.value)}
                 placeholder={project?.settings?.userLookup?.hasAuthHeaderValue ? t('projectSettings.savedLeaveBlank', 'Saved. Leave blank to keep existing.') : ''}
               />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <label className="text-sm font-medium">{t('projectSettings.userLookupTest', 'Test with a sample email')}</label>
+              <div className="flex items-center gap-2">
+                <Input value={ulTestEmail} onChange={(e) => setUlTestEmail(e.target.value)} placeholder="customer@example.com" className="max-w-sm" />
+                <Button type="button" size="sm" variant="outline" onClick={handleTestUserLookup} disabled={ulTesting || !ulTestEmail || !ulUrl || !ulUserIdField}>
+                  {ulTesting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  {t('projectSettings.userLookupTestButton', 'Test Lookup')}
+                </Button>
+              </div>
+              {ulTestResult && (
+                <div className={`text-xs ${ulTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                  {ulTestResult.success
+                    ? `${t('projectSettings.userLookupTestSuccess', 'Found user ID')}: ${ulTestResult.extractedUserId}`
+                    : ulTestResult.error}
+                  {ulTestResult.requestedUrl && (
+                    <span className="block break-all text-muted-foreground">{ulTestResult.requestedUrl}</span>
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {t('projectSettings.userLookupTestHint', 'Uses the values above as typed (unsaved changes included). Nothing is stored.')}
+              </p>
             </div>
           </div>
         </div>
