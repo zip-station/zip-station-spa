@@ -1532,7 +1532,10 @@ function ApiKeysSection({ companyId, projectId }: { companyId: string; projectId
           <pre className="text-xs font-mono whitespace-pre-wrap">{`curl -X POST ${apiBaseUrl}/api/v1/public/intake \\
   -H "Content-Type: application/json" \\
   -H "X-Api-Key: YOUR_KEY" \\
-  -d '{"email":"customer@example.com","name":"Jane","message":"Help!"}'`}</pre>
+  -d '{"email":"customer@example.com","name":"Jane","message":"Help!","externalUserId":"12345","tags":["billing"]}'`}</pre>
+          <p className="mt-2 text-xs text-muted-foreground">
+            <code className="rounded bg-muted px-1">externalUserId</code> and <code className="rounded bg-muted px-1">tags</code> are optional. When <code className="rounded bg-muted px-1">externalUserId</code> is provided it's saved to the customer directly and the user lookup endpoint is skipped.
+          </p>
         </div>
       )}
     </div>
