@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/Input'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { HtmlContent } from '@/components/ui/HtmlContent'
+import { ViaTokenLabel } from '@/components/ui/ViaTokenLabel'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { useSelectedProject } from '@/hooks/useSelectedProject'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -793,8 +794,14 @@ function CommentItem({
   return (
     <div className={`group min-w-0 overflow-hidden rounded-md border px-3 py-2 text-sm ${isSystem ? 'bg-muted/30 italic' : 'bg-background'}`}>
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="font-medium">
-          {isSystem ? 'System' : authorName ?? 'Someone'}
+        <span className="flex items-center gap-1.5 font-medium">
+          {isSystem ? (
+            'System'
+          ) : comment.viaTokenName ? (
+            <ViaTokenLabel tokenName={comment.viaTokenName} authorName={authorName} />
+          ) : (
+            authorName ?? 'Someone'
+          )}
         </span>
         <span>{date}</span>
         {canDelete && (

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
 import { HtmlContent } from '@/components/ui/HtmlContent'
+import { ViaTokenLabel } from '@/components/ui/ViaTokenLabel'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useTranslation } from 'react-i18next'
@@ -47,6 +48,7 @@ interface TicketMessageResponse {
   authorUserId?: string
   authorName?: string
   authorEmail?: string
+  viaTokenName?: string
   source: 'Customer' | 'Agent' | 'System'
   sendStatus: 'NotApplicable' | 'Pending' | 'Sent' | 'Failed'
   sendError?: string
@@ -1125,8 +1127,12 @@ export function TicketDetailPage() {
           >
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">
-                  {msg.authorName || msg.authorEmail || (msg.source === 'System' ? t('ticketDetail.systemMessage') : t('ticketDetail.agent'))}
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {msg.viaTokenName ? (
+                    <ViaTokenLabel tokenName={msg.viaTokenName} authorName={msg.authorName || msg.authorEmail} />
+                  ) : (
+                    msg.authorName || msg.authorEmail || (msg.source === 'System' ? t('ticketDetail.systemMessage') : t('ticketDetail.agent'))
+                  )}
                 </span>
                 {msg.isInternalNote && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">

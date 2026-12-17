@@ -125,6 +125,7 @@ export interface KanbanCardResponse {
   updatedOnDateTime: number
   createdByUserId?: string
   updatedByUserId?: string
+  viaTokenName?: string
   externalSources: KanbanCardExternalSourceResponse[]
   attachments?: KanbanAttachmentResponse[]
 }
@@ -162,6 +163,7 @@ export interface KanbanCardCommentResponse {
   type: KanbanCommentType
   authorUserId?: string
   authorName?: string
+  viaTokenName?: string
   bodyHtml: string
   createdOnDateTime: number
   updatedOnDateTime: number
