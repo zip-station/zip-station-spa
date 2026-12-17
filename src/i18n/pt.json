@@ -1,6 +1,10 @@
 {
   "common": {
     "appName": "Zip Station",
+    "someone": "Alguém",
+    "aiBadge": "IA",
+    "aiBadgeTooltip": "Escrito com IA usando o token de acesso de {{name}}",
+    "aiBadgeTooltipWithToken": "Escrito com IA usando o token de acesso de {{name}} ({{token}})",
     "loading": "Carregando...",
     "save": "Salvar",
     "saving": "Salvando...",
