@@ -794,7 +794,7 @@ function CommentItem({
   return (
     <div className={`group min-w-0 overflow-hidden rounded-md border px-3 py-2 text-sm ${isSystem ? 'bg-muted/30 italic' : 'bg-background'}`}>
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5 font-medium">
+        <span className="flex min-w-0 items-center gap-1.5 font-medium">
           {isSystem ? (
             'System'
           ) : comment.viaTokenName ? (

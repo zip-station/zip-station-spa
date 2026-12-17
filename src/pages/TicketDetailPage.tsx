@@ -1126,8 +1126,8 @@ export function TicketDetailPage() {
             }`}
           >
             <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
                   {msg.viaTokenName ? (
                     <ViaTokenLabel tokenName={msg.viaTokenName} authorName={msg.authorName || msg.authorEmail} />
                   ) : (
